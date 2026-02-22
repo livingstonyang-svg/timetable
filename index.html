@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>2026-1 수업시간표 조회</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="container">
+      <div class="header-top">
+        <h1>2026-1 수업시간표 조회</h1>
+        <p class="muted" id="meta">데이터 로딩 중…</p>
+      </div>
+
+      <nav class="tabs" aria-label="화면 전환">
+        <button class="tab active" id="tabBtnSearch" type="button" aria-controls="tab-search" aria-selected="true">검색</button>
+        <button class="tab" id="tabBtnCart" type="button" aria-controls="tab-cart" aria-selected="false">
+          내 시간표 <span class="badge" id="cartBadge" style="display:none;"></span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- 데이터 로딩 실패 시 안내 -->
+    <section class="panel" id="dataLoader" style="display:none;">
+      <div class="row">
+        <div class="grow">
+          <div class="big">데이터를 불러오지 못했습니다.</div>
+          <p class="muted">
+            보통 <b>index.html을 더블클릭(file://)</b>으로 열면 브라우저가 data.json을 막아서 생깁니다.
+            아래 중 하나로 해결하세요.
+          </p>
+          <ol class="muted">
+            <li>가장 쉬운 방법: 이 폴더에서 <code>python -m http.server 8000</code> 실행 → <code>http://localhost:8000</code> 접속</li>
+            <li>또는 GitHub Pages 같은 웹 호스팅에 올려서 접속</li>
+          </ol>
+          <p class="muted">급하면 아래에서 <b>data.json</b>을 직접 선택해서 로딩할 수도 있습니다.</p>
+        </div>
+      </div>
+      <div class="row">
+        <label class="field grow">
+          <span class="label">data.json 파일 선택</span>
+          <input id="jsonFile" type="file" accept=".json,application/json" />
+        </label>
+      </div>
+    </section>
+
+    <!-- 검색 탭 -->
+    <section id="tab-search">
+      <section class="panel">
+
+        <div class="row" id="noticeRow" style="display:none;">
+          <button id="noticeToggle" class="btn secondary" type="button">안내/주의사항 보기</button>
+        </div>
+        <div id="noticeBox" class="notice-box" style="display:none;"></div>
+
+        <div class="row">
+          <label class="field">
+            <span class="label">검색 대상</span>
+            <select id="searchType">
+              <option value="major" selected>전공(학과/전공) 기준</option>
+              <option value="gened">교양(영역)</option>
+              <option value="microdegree">마이크로디그리</option>
+              <option value="codeshare">코드쉐어</option>
+            </select>
+          </label>
+        </div>
+
+        <!-- 전공(학과/전공) 검색 컨트롤 -->
+        <div id="controls-major">
+          <div class="row">
+            <label class="field">
+              <span class="label">조회 기준</span>
+              <select id="mode">
+                <option value="student" selected>내 전공(전공인정) 기준</option>
+                <option value="open">개설 학과(핵심전공) 기준</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="row">
+            <label class="field grow">
+              <span class="label">학과/전공 빠른검색</span>
+              <input id="orgSearch" placeholder="예: AI융합 / 광고홍보학 / 창의융합학부" autocomplete="off" />
+              <div id="orgSuggest" class="suggest" style="display:none;"></div>
+              <div class="hint">몇 글자만 입력해도 후보가 뜹니다. 선택하면 단과대학/학과/전공이 자동으로 설정됩니다.</div>
+            </label>
+          </div>
+
+          <div class="row">
+            <label class="field grow">
+              <span class="label">단과대학</span>
+              <select id="collegeSelect"></select>
+            </label>
+            <label class="field grow">
+              <span class="label">학부/학과</span>
+              <select id="deptSelect"></select>
+            </label>
+            <label class="field grow">
+              <span class="label">전공(선택)</span>
+              <select id="majorSelect"></select>
+              <div class="hint">전공을 선택하지 않으면 <b>학과 전체</b> 과목(전공인정 기준)을 보여줍니다.</div>
+            </label>
+          </div>
+        </div>
+
+        <!-- 마이크로디그리 컨트롤 -->
+        <div id="controls-md" style="display:none;">
+          <div class="row">
+            <label class="field grow">
+              <span class="label">마이크로디그리 선택</span>
+              <select id="mdSelect"></select>
+              <div class="hint">※ 마이크로디그리 목록은 원본 수강편람(.xlsm)까지 같이 읽어 생성했을 때만 표시됩니다.</div>
+            </label>
+          </div>
+        </div>
+
+
+<!-- 교양(영역) 컨트롤 -->
+<div id="controls-gened" style="display:none;">
+  <div class="row">
+    <label class="field grow">
+      <span class="label">교양구분(선택)</span>
+      <select id="genedType">
+        <option value="">전체</option>
+      </select>
+    </label>
+    <label class="field grow">
+      <span class="label">교양영역(대)(선택)</span>
+      <select id="genedAreaMain">
+        <option value="">전체</option>
+      </select>
+    </label>
+    <label class="field grow">
+      <span class="label">교양영역(소)(선택)</span>
+      <select id="genedAreaSub">
+        <option value="">전체</option>
+      </select>
+    </label>
+  </div>
+  <div class="row">
+    <div class="muted">※ 교양영역 정보는 엑셀의 <b>MAP_GeneralEd</b> 시트에 입력된 경우에만 표시됩니다.</div>
+  </div>
+</div>
+
+        <!-- 코드쉐어 안내 -->
+        <div id="controls-codeshare" style="display:none;">
+          <div class="row">
+            <div class="muted">코드쉐어로 지정된 교과목만 모아 보여줍니다. (키워드/요일/이수구분 필터는 그대로 사용 가능)</div>
+          </div>
+        </div>
+
+        <div class="row">
+          <label class="field grow">
+            <span class="label">과목/교수/학수번호 검색(선택)</span>
+            <input id="keyword" placeholder="예: 선형대수 / 윤성식 / 11967" autocomplete="off" />
+          </label>
+        </div>
+
+        <div class="row">
+          <label class="field">
+            <span class="label">요일(선택)</span>
+            <div id="dayChips" class="chips"></div>
+          </label>
+
+          <label class="field">
+            <span class="label">이수구분(선택)</span>
+            <select id="category">
+              <option value="">전체</option>
+            </select>
+          </label>
+
+
+<label class="field">
+  <span class="label">학년(선택)</span>
+  <select id="grade">
+    <option value="">전체</option>
+  </select>
+</label>
+        </div>
+
+        <div class="row">
+          <button id="clearBtn" class="btn secondary" type="button">초기화</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="row between center">
+          <div>
+            <div class="big" id="resultCount">-</div>
+            <div class="muted">검색 결과</div>
+          </div>
+          <button id="moreBtn" class="btn" type="button" style="display:none;">더 보기</button>
+        </div>
+
+        <div id="results" class="results"></div>
+        <div id="empty" class="empty" style="display:none;">
+          조건을 선택하면 결과가 나옵니다.
+        </div>
+      </section>
+    </section>
+
+    <!-- 내 시간표 탭 -->
+    <section id="tab-cart" style="display:none;">
+      <section class="panel">
+        <div class="row between center">
+          <div>
+            <div class="big"><span id="cartCount">0</span>개 담음</div>
+            <div class="muted" id="conflictSummary">중복 시간 없음</div>
+          </div>
+          <div class="row" style="margin:0;">
+            <button id="toggleViewBtn" class="btn" type="button">주간표 보기</button>
+            <button id="downloadCsvBtn" class="btn" type="button">CSV 다운로드</button>
+            <button id="clearCartBtn" class="btn secondary" type="button">비우기</button>
+          </div>
+        </div>
+
+        <div class="row">
+          <label class="toggle">
+            <input type="checkbox" id="blockConflicts" checked />
+            <span>시간 중복 과목은 담기 차단</span>
+          </label>
+        </div>
+
+        <div id="cartEmpty" class="empty" style="display:none;">
+          아직 담은 과목이 없습니다. 검색 탭에서 과목을 담아보세요.
+        </div>
+
+        <div id="cartList" class="results"></div>
+      </section>
+
+      <section class="panel" id="gridPanel" style="display:none;">
+        <div class="row between center">
+          <div>
+            <div class="big">주간 시간표</div>
+            <div class="muted">시간표는 원자료의 시간코드(예: 월1,2 / 화A 등)로 표시합니다. 교시-실제시간 매핑이 있으면 실제 시간 기준 중복도 계산합니다.</div>
+          </div>
+        </div>
+        <div class="timetable-wrap">
+          <table class="timetable" id="timetable"></table>
+        </div>
+      </section>
+    </section>
+
+    <footer class="footer muted">
+      <p>
+        ※ 이 페이지는 엑셀(원자료+매핑)에서 생성된 데이터를 기반으로 합니다. 실제 학점인정 규정(대상학번/필수/선택 등)은 학교 공지/규정을 우선합니다.
+      </p>
+    </footer>
+  </main>
+
+  <!-- file://로 열어도 동작하게 하려고 data.js를 우선 로드합니다. -->
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
